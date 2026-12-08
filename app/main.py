@@ -53,6 +53,8 @@ from app.ui.widgets import (Card, ImageButton, NavBar, PlaylistTile, Pressable, 
                             ThemeSwatch, animate, gradient_texture)
 
 HEADER_HEIGHT = dp(56)
+COVER_STYLES = [('square', 'Rounded square'), ('sphere', 'Glossy sphere'), ('vinyl', 'Vinyl record'),
+                ('coin', 'Glass coin')]
 SONGS_TOP_HEIGHT = dp(48 + 40 + 44 + 38 + 3 * 10)  # search, letters, actions, order rows + spacing
 TABS = [('Songs', '♫'), ('Playlists', '☰'), ('Folders', '▤'), ('Mix', '⇄'), ('Settings', '⚙')]
 
@@ -70,6 +72,8 @@ class BeatSphereApp(App):
     palette = DictProperty(THEMES['Ocean'])
     font = StringProperty('Roboto')
     motion = BooleanProperty(True)
+    spin_skip = BooleanProperty(False)  # spin the Now Playing cover to change songs
+    cover_style = StringProperty('square')  # Now Playing cover: square, sphere, vinyl or coin
 
     def build(self):
         self.state = PlayerState()
@@ -106,6 +110,8 @@ class BeatSphereApp(App):
         self.font = settings.get('font', 'Roboto')
         self.wallpaper = settings.get('wallpaper', '')
         self.motion = settings.get('motion', True)
+        self.spin_skip = settings.get('spin_skip', False)
+        self.cover_style = settings.get('cover_style', 'square')
         self.sort_mode = settings.get('sort', 'az')
         self.language = settings.get('language', '')  # '' = follow the phone's language
         set_language(self.language)  # before any text is created
@@ -316,6 +322,23 @@ class BeatSphereApp(App):
         box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(10), padding=[0, 0, 0, dp(16)])
         box.bind(minimum_height=box.setter('height'))
 
+        box.add_widget(self._section('Player'))
+        self.spin_btn = Pressable(text='', size_hint_y=None, height=dp(46), radius=dp(18))
+        self.spin_btn.bind(on_release=lambda *_: self.set_setting('spin_skip', not self.spin_skip))
+        box.add_widget(self.spin_btn)
+        self._sync_spin_btn()
+
+        box.add_widget(self._section('Cover style'))
+        styles = GridLayout(cols=2, size_hint_y=None, spacing=dp(8), row_default_height=dp(50), row_force_default=True)
+        styles.bind(minimum_height=styles.setter('height'))
+        self.style_chips = {}
+        for key, label in COVER_STYLES:
+            chip = Pressable(text=label, radius=dp(18), selected=key == self.cover_style)
+            chip.bind(on_release=lambda _, k=key: self.set_setting('cover_style', k))
+            self.style_chips[key] = chip
+            styles.add_widget(chip)
+        box.add_widget(styles)
+
         box.add_widget(self._section('Color style'))
         themes = GridLayout(cols=2, size_hint_y=None, spacing=dp(10), row_default_height=dp(84), row_force_default=True)
         themes.bind(minimum_height=themes.setter('height'))
@@ -385,7 +408,7 @@ class BeatSphereApp(App):
         about.add_widget(Image(source='assets/icon.png', size_hint_x=None, width=dp(52)))
         about_texts = BoxLayout(orientation='vertical')
         about_texts.add_widget(ThemedLabel(text='BeatSphere', bold=True, font_size='16sp'))
-        about_texts.add_widget(ThemedLabel(text='Version 1.0.7', role='muted', font_size='12sp'))
+        about_texts.add_widget(ThemedLabel(text='Version 1.0.8', role='muted', font_size='12sp'))
         about.add_widget(about_texts)
         box.add_widget(Widget(size_hint_y=None, height=dp(6)))
         box.add_widget(about)
@@ -799,6 +822,13 @@ class BeatSphereApp(App):
         elif key == 'motion':
             self.motion = value
             self._sync_motion_btn()
+        elif key == 'cover_style':
+            self.cover_style = value
+            for name, chip in self.style_chips.items():
+                chip.selected = name == value
+        elif key == 'spin_skip':
+            self.spin_skip = value
+            self._sync_spin_btn()
         self._save_settings()
 
     def _sync_hidden_btn(self):
@@ -823,6 +853,11 @@ class BeatSphereApp(App):
         options = [(tr('Phone language'), lambda: pick(''))]
         options += [(name, lambda code=code: pick(code)) for code, name in LANGUAGES.items()]
         OptionsSheet(tr('Language'), options).open()
+
+    def _sync_spin_btn(self):
+        self.spin_btn.text = 'Spin the cover to change songs: On' if self.spin_skip else \
+            'Spin the cover to change songs: Off'
+        self.spin_btn.selected = self.spin_skip
 
     def _sync_motion_btn(self):
         self.motion_btn.text = 'Animations: On' if self.motion else 'Animations: Off'
@@ -878,7 +913,8 @@ class BeatSphereApp(App):
 
     def _save_settings(self):
         self.store.put('settings', theme=self.theme_name, font=self.font, wallpaper=self.wallpaper, motion=self.motion,
-                       sort=self.sort_mode, language=self.language)
+                       sort=self.sort_mode, language=self.language, spin_skip=self.spin_skip,
+                       cover_style=self.cover_style)
 
     # ---------- covers ----------
 
@@ -1263,6 +1299,14 @@ class BeatSphereApp(App):
 
     def next_track(self):
         self._media_command('next', 0, on_screen=True)
+
+    def spin_track(self, step):
+        """Spinning the cover: always a whole song either way (◀◀ first restarts the current song)."""
+        if step > 0:
+            self.next_track()
+        elif self.state.previous_track():
+            self._load_and_play()
+            self._show_changes(True)
 
     def previous_track(self):
         """Restarts the song if it's past 3 seconds, otherwise goes to the previous one."""

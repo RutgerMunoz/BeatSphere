@@ -30,4 +30,6 @@ KEYS = (
     "This permanently deletes the file from your phone. It can't be undone.", 'Total length', 'Typewriter',
     'Unknown', 'Up next · {songs}', 'Wallpaper', 'Your picture', 'Your whole library', '{shown} of {total}',
     '{songs} back in BeatSphere', 'this song',
+    'Player', 'Spin the cover to change songs: On', 'Spin the cover to change songs: Off',
+    'Cover style', 'Rounded square', 'Glossy sphere', 'Vinyl record', 'Glass coin',
 )

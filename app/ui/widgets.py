@@ -6,6 +6,7 @@ Animations go through `animate()`, which respects the "Animations" setting.
 """
 
 import colorsys
+import math
 import random
 import zlib
 from collections import OrderedDict
@@ -14,8 +15,8 @@ from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.image import Image as CoreImage
-from kivy.graphics import (ClearBuffers, ClearColor, Color, Ellipse, Fbo, Line, PopMatrix, PushMatrix, Rectangle,
-                           RoundedRectangle, Scale, SmoothLine)
+from kivy.graphics import (ClearBuffers, ClearColor, Color, Ellipse, Fbo, InstructionGroup, Line, PopMatrix,
+                           PushMatrix, Rectangle, Rotate, RoundedRectangle, Scale, SmoothLine)
 from kivy.graphics.texture import Texture
 from kivy.metrics import dp
 from kivy.properties import BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
@@ -116,6 +117,15 @@ def cover_texture(path, size=128):
     if len(cache) > capacity:
         cache.popitem(last=False)
     return texture
+
+
+def round_cover(texture):
+    """The same cover for an Ellipse, which reads textures the other way up from RoundedRectangle."""
+    if texture is None:
+        return None
+    region = texture.get_region(0, 0, *texture.size)
+    region.flip_vertical()
+    return region
 
 
 def avatar_color(text):
@@ -359,7 +369,7 @@ class Avatar(RelativeLayout):
 
     def _sync(self, *_):
         texture = cover_texture(self.cover) if self.cover else None
-        self._circle.texture = texture
+        self._circle.texture = round_cover(texture)
         if self.playing or texture is not None:
             self.letter.text = ''
         elif letter_of(self.text) == '#':
@@ -599,13 +609,48 @@ class SongList(RecycleView):
         return super().on_touch_up(touch)
 
 
+_radial_cache = {}
+
+
+def radial_texture(*stops):
+    """Small radial gradient texture (center to edge), stops = (fraction, (r, g, b, a) 0-255); cached."""
+    if stops not in _radial_cache:
+        size, half = 64, 31.5
+        buf = bytearray()
+        for y in range(size):
+            for x in range(size):
+                r = min(1.0, math.hypot(x - half, y - half) / half)
+                for (r0, c0), (r1, c1) in zip(stops, stops[1:]):
+                    if r <= r1:
+                        t = (r - r0) / (r1 - r0) if r1 > r0 else 0
+                        buf += bytes(int(a + (b - a) * t) for a, b in zip(c0, c1))
+                        break
+        texture = Texture.create(size=(size, size), colorfmt='rgba')
+        texture.blit_buffer(bytes(buf), colorfmt='rgba', bufferfmt='ubyte')
+        _radial_cache[stops] = texture
+    return _radial_cache[stops]
+
+
+EDGE_SHADE = ((0, (0, 0, 0, 0)), (0.55, (0, 0, 0, 10)), (0.85, (0, 0, 20, 90)), (1, (0, 0, 30, 190)))
+COIN_EDGE = ((0, (0, 0, 0, 0)), (0.86, (0, 0, 0, 0)), (1, (0, 0, 0, 110)))
+SHINE = ((0, (255, 255, 255, 170)), (1, (255, 255, 255, 0)))
+SHADOW = ((0, (0, 0, 0, 150)), (1, (0, 0, 0, 0)))
+
+
 class AlbumArt(Widget):
-    """Cover art with a soft glow and spinning light rings while the song plays."""
+    """Cover art with a soft glow and spinning light rings while the song plays.
+
+    The big Now Playing cover (big=True) can also be spun to change songs and drawn in the chosen cover style:
+    'square' (rounded square), 'sphere' (glossy ball), 'vinyl' (record that turns while playing) or 'coin'.
+    """
 
     source = StringProperty('')
     spinning = BooleanProperty(False)
     angle = NumericProperty(0)
     glow = NumericProperty(0.25)
+    big = BooleanProperty(False)
+    turn = NumericProperty(0)  # how far a finger has spun the cover, degrees clockwise
+    SKIP_TURN = 90  # a quarter turn changes the song
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -616,28 +661,39 @@ class AlbumArt(Widget):
             self._ring1 = SmoothLine(width=dp(2.5))
             self._ring2_color = Color()
             self._ring2 = SmoothLine(width=dp(1.5))
-            Color(1, 1, 1, 1)
-            self._art = RoundedRectangle()
+            self._shadow = InstructionGroup()
+            PushMatrix()
+            self._turn = Rotate()
+            self._art = InstructionGroup()  # the cover itself: turns with the finger
+            PopMatrix()
+            self._overlay = InstructionGroup()  # shine and rim: stay put, like light on a turning object
+        self._texture = None
+        self._built = None
+        self._record = None
         self._event = None
-        self.bind(pos=self._redraw, size=self._redraw, angle=self._redraw, glow=self._sync,
-                  source=self._load, spinning=self._on_spinning)
+        self.bind(pos=self._redraw, size=self._redraw, angle=self._redraw, turn=self._redraw, glow=self._sync,
+                  source=self._load, spinning=self._on_spinning, big=self._redraw)
         self.bind(width=lambda *_: self._load())  # pick the small or big texture once the real size is known
-        app().bind(palette=self._sync)
+        app().bind(palette=self._sync, cover_style=self._redraw)
         self._load()
         self._sync()
 
     def _load(self, *_):
+        size = 512 if self.width > 120 else 128
         try:
-            size = 512 if self.width > 120 else 128
-            self._art.texture = cover_texture(self.source, size) or cover_texture('assets/icon.png', size)
+            self._texture = cover_texture(self.source, size) or cover_texture('assets/icon.png', size)
         except Exception:
-            self._art.texture = cover_texture('assets/icon.png')
+            self._texture = cover_texture('assets/icon.png')
+        self._built = None
+        self._redraw()
 
     def _sync(self, *_):
         palette = app().palette
         self._glow_color.rgba = list(palette['primary'][:3]) + [self.glow]
         self._ring_color.rgba = palette['primary']
         self._ring2_color.rgba = list(palette['accent'][:3]) + [0.8]
+        self._built = None
+        self._redraw()
 
     def _on_spinning(self, *_):
         if self.spinning and self._event is None:
@@ -660,14 +716,106 @@ class AlbumArt(Widget):
         side = min(self.width, self.height)
         cx, cy = self.center
         ring = side * 0.94
-        art = side * 0.74
         glow = side * 1.0
         self._glow.pos, self._glow.size = (cx - glow / 2, cy - glow / 2), (glow, glow)
-        rx, ry = cx - ring / 2, cy - ring / 2
-        self._ring1.ellipse = (rx, ry, ring, ring, self.angle, self.angle + 110)
+        self._ring1.ellipse = (cx - ring / 2, cy - ring / 2, ring, ring, self.angle, self.angle + 110)
         inner = ring * 0.9
         self._ring2.ellipse = (cx - inner / 2, cy - inner / 2, inner, inner, -self.angle * 1.4 + 180, -self.angle * 1.4 + 250)
-        self._art.pos, self._art.size, self._art.radius = (cx - art / 2, cy - art / 2), (art, art), [art * 0.18]
+        style = app().cover_style if self.big else 'square'
+        if self._built != (style, tuple(self.pos), tuple(self.size)):
+            self._built = (style, tuple(self.pos), tuple(self.size))
+            self._build(style, side, cx, cy)
+        self._turn.origin, self._turn.angle = (cx, cy), -self.turn  # Kivy turns counter-clockwise
+        if self._record is not None:
+            self._record.origin, self._record.angle = (cx, cy), -self.angle * 2  # the record turns while playing
+
+    def _build(self, style, side, cx, cy):
+        art, overlay, shadow = self._art, self._overlay, self._shadow
+        for group in (art, overlay, shadow):
+            group.clear()
+        self._record = None
+        if style == 'square':
+            d = side * 0.74
+            art.add(Color(1, 1, 1, 1))
+            art.add(RoundedRectangle(texture=self._texture, pos=(cx - d / 2, cy - d / 2), size=(d, d), radius=[d * 0.18]))
+            return
+        d = side * 0.80
+        box = dict(pos=(cx - d / 2, cy - d / 2), size=(d, d))
+        shadow.add(Color(1, 1, 1, 1))
+        shadow.add(Ellipse(texture=radial_texture(*SHADOW), pos=(cx - d * 0.55, cy - d * 0.6), size=(d * 1.1, d * 1.1)))
+        if style == 'sphere':
+            art.add(Color(1, 1, 1, 1))
+            art.add(Ellipse(texture=round_cover(self._texture), **box))
+            art.add(Ellipse(texture=radial_texture(*EDGE_SHADE), **box))
+            overlay.add(Color(1, 1, 1, 1))
+            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.32, cy + d * 0.1), size=(d * 0.44, d * 0.3)))
+        elif style == 'vinyl':
+            self._record = Rotate()
+            art.add(PushMatrix())
+            art.add(self._record)
+            art.add(Color(0.055, 0.055, 0.07, 1))
+            art.add(Ellipse(**box))
+            radius = d / 2 - dp(4)
+            for i in range(int((d / 2 - d * 0.29) / dp(3))):
+                shade = 0.13 + (i % 3) * 0.03
+                art.add(Color(shade, shade, shade + 0.02, 1))
+                art.add(Line(circle=(cx, cy, radius - i * dp(3)), width=1))
+            label = d * 0.56
+            art.add(Color(1, 1, 1, 1))
+            art.add(Ellipse(texture=round_cover(self._texture), pos=(cx - label / 2, cy - label / 2), size=(label, label)))
+            art.add(Color(0.04, 0.04, 0.05, 1))
+            art.add(Ellipse(pos=(cx - dp(5), cy - dp(5)), size=(dp(10), dp(10))))
+            art.add(PopMatrix())
+            overlay.add(Color(1, 1, 1, 0.09))  # vinyl sheen: two soft wedges of reflected light
+            overlay.add(Ellipse(angle_start=300, angle_end=335, **box))
+            overlay.add(Ellipse(angle_start=120, angle_end=155, **box))
+        else:  # coin
+            art.add(Color(1, 1, 1, 1))
+            art.add(Ellipse(texture=round_cover(self._texture), **box))
+            art.add(Ellipse(texture=radial_texture(*COIN_EDGE), **box))
+            overlay.add(Color(1, 1, 1, 0.55))
+            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.4, cy + d * 0.02), size=(d * 0.5, d * 0.36)))
+            rim = d - dp(4)
+            overlay.add(Color(1, 1, 1, 0.85))
+            overlay.add(SmoothLine(ellipse=(cx - rim / 2, cy - rim / 2, rim, rim, 270, 450), width=dp(2.5)))
+            overlay.add(Color(*app().palette['primary']))
+            overlay.add(SmoothLine(ellipse=(cx - rim / 2, cy - rim / 2, rim, rim, 90, 270), width=dp(2.5)))
+
+    # ---------- spin the cover to change songs (Settings > Player) ----------
+
+    def _finger_angle(self, touch):
+        return math.degrees(math.atan2(touch.y - self.center_y, touch.x - self.center_x))
+
+    def on_touch_down(self, touch):
+        if not (self.big and app().spin_skip) or not self.collide_point(*touch.pos):
+            return super().on_touch_down(touch)
+        Animation.cancel_all(self, 'turn')
+        touch.grab(self)
+        touch.ud['spin'] = self._finger_angle(touch)
+        return True
+
+    def on_touch_move(self, touch):
+        if touch.grab_current is not self:
+            return super().on_touch_move(touch)
+        now = self._finger_angle(touch)
+        step = (touch.ud['spin'] - now + 180) % 360 - 180  # clockwise is positive; wraps across ±180°
+        touch.ud['spin'] = now
+        self.turn += step
+        if abs(self.turn) >= self.SKIP_TURN:
+            touch.ungrab(self)
+            app().spin_track(1 if self.turn > 0 else -1)
+            self._settle()
+        return True
+
+    def on_touch_up(self, touch):
+        if touch.grab_current is not self:
+            return super().on_touch_up(touch)
+        touch.ungrab(self)
+        self._settle()
+        return True
+
+    def _settle(self):
+        animate(self, 0.35, 'out_back', turn=0)
 
 
 class ImageButton(ButtonBehavior, AsyncImage):

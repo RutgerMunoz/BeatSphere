@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} od {total}',
     '{songs} back in BeatSphere': 'Ponovno u BeatSphere: {songs}',
     'this song': 'ovu pjesmu',
+    'Player': 'Player',
+    'Spin the cover to change songs: On': 'Okretanje omota mijenja pjesmu: uklj.',
+    'Spin the cover to change songs: Off': 'Okretanje omota mijenja pjesmu: isklj.',
+    'Cover style': 'Stil omota',
+    'Rounded square': 'Zaobljeni kvadrat',
+    'Glossy sphere': 'Sjajna kugla',
+    'Vinyl record': 'Vinilna ploča',
+    'Glass coin': 'Staklena kovanica',
 }

@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} из {total}',
     '{songs} back in BeatSphere': 'Снова в BeatSphere: {songs}',
     'this song': 'этого трека',
+    'Player': 'Плеер',
+    'Spin the cover to change songs: On': 'Вращение обложки меняет трек: вкл.',
+    'Spin the cover to change songs: Off': 'Вращение обложки меняет трек: выкл.',
+    'Cover style': 'Стиль обложки',
+    'Rounded square': 'Скруглённый квадрат',
+    'Glossy sphere': 'Глянцевая сфера',
+    'Vinyl record': 'Виниловая пластинка',
+    'Glass coin': 'Стеклянная монета',
 }

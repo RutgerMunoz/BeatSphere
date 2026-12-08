@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} daripada {total}',
     '{songs} back in BeatSphere': '{songs} kembali dalam BeatSphere',
     'this song': 'lagu ini',
+    'Player': 'Pemain',
+    'Spin the cover to change songs: On': 'Putar kulit untuk tukar lagu: Hidup',
+    'Spin the cover to change songs: Off': 'Putar kulit untuk tukar lagu: Mati',
+    'Cover style': 'Gaya kulit',
+    'Rounded square': 'Segi empat bulat',
+    'Glossy sphere': 'Sfera berkilat',
+    'Vinyl record': 'Piring hitam',
+    'Glass coin': 'Syiling kaca',
 }

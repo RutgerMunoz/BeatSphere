@@ -20,6 +20,31 @@
 
 ---
 
+## ✨ What's new in 1.0.8
+
+### 💿 Spin the cover to change songs
+
+Turn the big cover on the Now Playing screen like a DJ turntable: **spin it right for the next song,
+left for the previous one.** A quarter turn is enough, and the cover springs back with a little bounce.
+Turn it on in **Settings → Player**.
+
+### 🌐 Four cover styles
+
+Choose how the Now Playing cover looks in **Settings → Cover style**:
+
+<p align="center">
+  <img src="docs/screenshots/cover-styles.png" alt="The four cover styles: rounded square, glossy sphere, vinyl record and glass coin" width="100%">
+</p>
+
+| Style | Look |
+|---|---|
+| **Rounded square** | The classic cover, the default |
+| **Glossy sphere** | A round cover with a light shine on top, like a little planet |
+| **Vinyl record** | A grooved record with your cover as its label, turning while the song plays |
+| **Glass coin** | A round cover with a bright rim and a glassy shine |
+
+Also in this version: round covers in the song lists now always show the right way up.
+
 ## About
 
 BeatSphere is an official music player app for Android. It finds every song on your phone
@@ -33,6 +58,8 @@ styles, in your own language.
   and lets you pick your own cover from Photos, Drive or the Gallery.
 - **Playlists, folders and mixes.** Create, rename, reorder and decorate playlists; browse by folder;
   play Shuffle all, Favorites, Recently played or Discover mixes.
+- **A player you can spin.** Spin the cover to change songs, and pick its style: rounded square, glossy sphere,
+  vinyl record or glass coin.
 - **Plays in the background.** Controls in the notification panel, on the lock screen and on headphones.
 - **Make it yours.** Six color styles, fonts, wallpapers and smooth animations you can turn off.
 - **28 languages.** Follows your phone's language, or choose one in Settings.

@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} / {total}',
     '{songs} back in BeatSphere': '{songs} újra a BeatSphere-ben',
     'this song': 'ez a dal',
+    'Player': 'Lejátszó',
+    'Spin the cover to change songs: On': 'Borító forgatása dalt vált: be',
+    'Spin the cover to change songs: Off': 'Borító forgatása dalt vált: ki',
+    'Cover style': 'Borító stílusa',
+    'Rounded square': 'Lekerekített négyzet',
+    'Glossy sphere': 'Fényes gömb',
+    'Vinyl record': 'Bakelitlemez',
+    'Glass coin': 'Üvegérme',
 }

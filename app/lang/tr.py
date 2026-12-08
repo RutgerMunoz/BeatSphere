@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} / {total}',
     '{songs} back in BeatSphere': '{songs} yeniden BeatSphere’de',
     'this song': 'bu şarkı',
+    'Player': 'Oynatıcı',
+    'Spin the cover to change songs: On': 'Kapağı çevirerek şarkı değiştir: Açık',
+    'Spin the cover to change songs: Off': 'Kapağı çevirerek şarkı değiştir: Kapalı',
+    'Cover style': 'Kapak stili',
+    'Rounded square': 'Yuvarlak kare',
+    'Glossy sphere': 'Parlak küre',
+    'Vinyl record': 'Plak',
+    'Glass coin': 'Cam para',
 }

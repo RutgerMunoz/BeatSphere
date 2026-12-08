@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown}/{total}',
     '{songs} back in BeatSphere': '{songs} takaisin BeatSpheressä',
     'this song': 'tämä kappale',
+    'Player': 'Soitin',
+    'Spin the cover to change songs: On': 'Kappale vaihtuu kansikuvaa pyörittämällä: päällä',
+    'Spin the cover to change songs: Off': 'Kappale vaihtuu kansikuvaa pyörittämällä: pois',
+    'Cover style': 'Kansikuvan tyyli',
+    'Rounded square': 'Pyöristetty neliö',
+    'Glossy sphere': 'Kiiltävä pallo',
+    'Vinyl record': 'Vinyylilevy',
+    'Glass coin': 'Lasikolikko',
 }

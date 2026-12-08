@@ -103,7 +103,7 @@ class NowPlayingView(FloatLayout):
             top.add_widget(widget)
         col.add_widget(top)
 
-        self.art = AlbumArt()
+        self.art = AlbumArt(big=True)
         col.add_widget(self.art)
 
         self.title = ThemedLabel(text='', bold=True, font_size='24sp', size_hint_y=None, height=dp(36),
@@ -201,7 +201,7 @@ class NowPlayingView(FloatLayout):
         if not self.is_open:
             return False
         if touch.ud.get('np_start') is not None and touch.ud['np_start'] - touch.y > dp(90) \
-                and not self.slider.collide_point(*touch.pos):
+                and not self.slider.collide_point(*touch.pos) and 'spin' not in touch.ud:  # spinning the cover isn't a swipe
             self.close()
             return True
         return super().on_touch_up(touch)

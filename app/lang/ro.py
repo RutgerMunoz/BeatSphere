@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} din {total}',
     '{songs} back in BeatSphere': '{songs} din nou în BeatSphere',
     'this song': 'această melodie',
+    'Player': 'Player',
+    'Spin the cover to change songs: On': 'Rotește coperta pentru altă melodie: pornit',
+    'Spin the cover to change songs: Off': 'Rotește coperta pentru altă melodie: oprit',
+    'Cover style': 'Stil copertă',
+    'Rounded square': 'Pătrat rotunjit',
+    'Glossy sphere': 'Sferă lucioasă',
+    'Vinyl record': 'Disc de vinil',
+    'Glass coin': 'Monedă de sticlă',
 }

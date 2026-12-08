@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} / {total}',
     '{songs} back in BeatSphere': '{songs} đã trở lại BeatSphere',
     'this song': 'bài hát này',
+    'Player': 'Trình phát',
+    'Spin the cover to change songs: On': 'Xoay ảnh bìa để đổi bài: Bật',
+    'Spin the cover to change songs: Off': 'Xoay ảnh bìa để đổi bài: Tắt',
+    'Cover style': 'Kiểu ảnh bìa',
+    'Rounded square': 'Hình vuông bo góc',
+    'Glossy sphere': 'Quả cầu bóng',
+    'Vinyl record': 'Đĩa than',
+    'Glass coin': 'Đồng xu kính',
 }

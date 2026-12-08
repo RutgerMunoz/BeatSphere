@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} z {total}',
     '{songs} back in BeatSphere': 'Zpět v BeatSphere: {songs}',
     'this song': 'tuto skladbu',
+    'Player': 'Přehrávač',
+    'Spin the cover to change songs: On': 'Otočením obalu změníte skladbu: zap.',
+    'Spin the cover to change songs: Off': 'Otočením obalu změníte skladbu: vyp.',
+    'Cover style': 'Styl obalu',
+    'Rounded square': 'Zaoblený čtverec',
+    'Glossy sphere': 'Lesklá koule',
+    'Vinyl record': 'Vinylová deska',
+    'Glass coin': 'Skleněná mince',
 }

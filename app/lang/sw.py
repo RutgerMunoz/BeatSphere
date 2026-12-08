@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} kati ya {total}',
     '{songs} back in BeatSphere': '{songs} zimerudi BeatSphere',
     'this song': 'wimbo huu',
+    'Player': 'Kicheza',
+    'Spin the cover to change songs: On': 'Zungusha jalada kubadili wimbo: Washa',
+    'Spin the cover to change songs: Off': 'Zungusha jalada kubadili wimbo: Zima',
+    'Cover style': 'Mtindo wa jalada',
+    'Rounded square': 'Mraba wa mviringo',
+    'Glossy sphere': 'Tufe linalong’aa',
+    'Vinyl record': 'Santuri',
+    'Glass coin': 'Sarafu ya kioo',
 }

@@ -130,4 +130,12 @@ STRINGS = {
     '{shown} of {total}': '{shown} από {total}',
     '{songs} back in BeatSphere': '{songs} ξανά στο BeatSphere',
     'this song': 'αυτό το τραγούδι',
+    'Player': 'Πρόγραμμα αναπαραγωγής',
+    'Spin the cover to change songs: On': 'Περιστροφή εξωφύλλου αλλάζει τραγούδι: Ναι',
+    'Spin the cover to change songs: Off': 'Περιστροφή εξωφύλλου αλλάζει τραγούδι: Όχι',
+    'Cover style': 'Στυλ εξωφύλλου',
+    'Rounded square': 'Στρογγυλεμένο τετράγωνο',
+    'Glossy sphere': 'Γυαλιστερή σφαίρα',
+    'Vinyl record': 'Δίσκος βινυλίου',
+    'Glass coin': 'Γυάλινο νόμισμα',
 }
