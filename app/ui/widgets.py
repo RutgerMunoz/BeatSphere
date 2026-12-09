@@ -755,12 +755,9 @@ class AlbumArt(Widget):
             art.add(Color(1, 1, 1, 1))
             art.add(Ellipse(texture=round_cover(self._texture), **box))
             art.add(Ellipse(texture=radial_texture(*EDGE_SHADE), **box))
-            overlay.add(Color(1, 1, 1, 1))  # a ball: big soft highlight, a bright hot spot, light bouncing off the bottom
+            overlay.add(Color(1, 1, 1, 1))  # a ball: big soft highlight and a bright hot spot
             overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.36, cy + d * 0.06), size=(d * 0.5, d * 0.36)))
             overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.24, cy + d * 0.2), size=(d * 0.13, d * 0.09)))
-            overlay.add(Color(*app().palette['accent'][:3], 0.75))
-            overlay.add(SmoothLine(ellipse=(cx - d / 2 + dp(3), cy - d / 2 + dp(3), d - dp(6), d - dp(6), 105, 200),
-                                   width=dp(2.5)))
         elif style == 'vinyl':
             self._record = Rotate()
             art.add(PushMatrix())

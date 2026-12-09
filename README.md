@@ -56,7 +56,7 @@ Choose how the Now Playing cover looks in **Settings → Cover style**:
 | Style | Look |
 |---|---|
 | **Rounded square** | The classic cover, the default |
-| **Glossy sphere** | A shiny ball like a little planet: dark curved edges, a bright highlight and a colored glow |
+| **Glossy sphere** | A shiny ball like a little planet: dark curved edges and a bright highlight |
 | **Vinyl record** | A grooved record with your cover as its label, turning while the song plays |
 | **Glass coin** | A flat cover set in a see-through glass rim, with a diagonal glass streak |
 
