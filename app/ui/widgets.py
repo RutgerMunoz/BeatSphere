@@ -33,6 +33,7 @@ from kivy.uix.widget import Widget
 
 from app.i18n import tr
 from app.library_views import letter_of, move_item
+from app.music_library import artwork_box
 from app.ui.theme import ICON_FONT
 
 
@@ -83,11 +84,19 @@ def _square_thumbnail(path, size):
     Rendering into a power-of-two square first avoids both problems (and tall photos aren't squashed).
     """
     try:
-        source = CoreImage(path).texture
+        image = CoreImage(path, keep_data=True)
+        source = image.texture
     except Exception:
         return None
-    side = min(source.size)
-    region = source.get_region((source.width - side) / 2, (source.height - side) / 2, side, side)
+    try:
+        data = image.image._data[0]
+        x, y, w, h = artwork_box(data.data, data.width, data.height, len(data.fmt))
+        if data.flip_vertical:  # data rows run top-down, but texture regions count rows from the bottom
+            y = source.height - y - h
+    except Exception:  # pixels not available: use the whole picture
+        x, y, (w, h) = 0, 0, source.size
+    side = min(w, h)
+    region = source.get_region(x + (w - side) / 2, y + (h - side) / 2, side, side)
     fbo = Fbo(size=(size, size))
     with fbo:
         ClearColor(0, 0, 0, 0)

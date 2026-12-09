@@ -20,7 +20,7 @@
 
 ---
 
-## ✨ What's new in 1.0.9
+## ✨ What's new in 1.0.10
 
 ### 💿 Spin the cover to change songs
 
@@ -34,6 +34,11 @@ smooth 360° turn; a smaller turn just springs back. Turn it on in **Settings �
 
 With spinning on, the player gets its own turntable layout: the spin replaces ◀◀ ▶▶, **shuffle and repeat**
 move to the top bar, and **play/pause** sits beside the timeline.
+
+### 🖼️ Covers fill the whole circle
+
+Covers that come with empty, see-through space around the picture (common in video thumbnails) are now
+trimmed automatically, so every cover fills its circle or rounded square, whatever its size.
 
 ### 🏷️ Your song names, exactly as you wrote them
 

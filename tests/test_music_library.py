@@ -85,3 +85,34 @@ def test_album_art_lookup_survives_unlistable_folder(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, 'iterdir', refuse)
     assert FavoritePlaylistScreen.resolve_album_art(str(song)) is None
+
+
+def _image(width, height, paint):
+    """RGBA bytes, rows from the top; paint(x, y) returns the pixel."""
+    return b''.join(bytes(paint(x, y)) for y in range(height) for x in range(width))
+
+
+def test_artwork_box_trims_see_through_padding_only():
+    from app.music_library import artwork_box
+
+    def thumbnail(x, y):  # 100x100: see-through top/bottom 20px, flat brown bars 20px left/right, art inside
+        if y < 20 or y >= 80:
+            return 0, 0, 0, 0
+        if x < 20 or x >= 80:
+            return 90, 60, 20, 255
+        return (x * 7) % 256, (y * 13) % 256, (x * y) % 256, 255
+
+    x, y, w, h = artwork_box(_image(100, 100, thumbnail), 100, 100, 4)
+    assert (x, y, w, h) == (0, 20, 100, 60)
+    side = min(w, h)  # the centred square crop then lands exactly on the art
+    assert (x + (w - side) // 2, y + (h - side) // 2, side) == (20, 20, 60)
+
+
+def test_artwork_box_keeps_solid_and_off_centre_pictures():
+    from app.music_library import artwork_box
+
+    plain = _image(50, 50, lambda x, y: (200, 30, 40, 255))  # a one-colour cover is kept whole
+    assert artwork_box(plain, 50, 50, 4) == (0, 0, 50, 50)
+    corner = _image(60, 40, lambda x, y: (255, 0, 0, 255) if x < 30 and y < 20 else (0, 0, 0, 0))
+    assert artwork_box(corner, 60, 40, 4) == (0, 0, 30, 20)
+    assert artwork_box(bytes(30), 10, 1, 3) == (0, 0, 10, 1)  # no alpha: nothing to trim

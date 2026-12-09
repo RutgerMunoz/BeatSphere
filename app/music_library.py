@@ -99,3 +99,31 @@ def extract_cover(path: str, cache_dir: str | Path) -> str | None:
         partial.write_bytes(data)
         os.replace(partial, out)  # another reader never sees a half-written picture
     return str(out)
+
+
+def artwork_box(data: bytes, width: int, height: int, channels: int) -> tuple[int, int, int, int]:
+    """Where the picture really is in a cover image: (x, y, w, h), rows counted from the top.
+
+    Some covers are video thumbnails padded into a square with see-through space; this trims that space so
+    the centred square crop lands on the artwork (side bars around it then fall outside the square).
+    """
+    if channels != 4:
+        return 0, 0, width, height
+    step_x, step_y = max(1, width // 48), max(1, height // 48)
+
+    def clear(points):
+        return all(data[(y * width + x) * 4 + 3] < 16 for x, y in points)
+
+    def edge(line, size):
+        count = 0
+        while count < size and clear(line(count)):
+            count += 1
+        return count
+
+    left = edge(lambda i: [(i, y) for y in range(0, height, step_y)], width)
+    if left == width:  # fully transparent: nothing to find
+        return 0, 0, width, height
+    right = edge(lambda i: [(width - 1 - i, y) for y in range(0, height, step_y)], width)
+    top = edge(lambda i: [(x, i) for x in range(0, width, step_x)], height)
+    bottom = edge(lambda i: [(x, height - 1 - i) for x in range(0, width, step_x)], height)
+    return left, top, width - left - right, height - top - bottom
