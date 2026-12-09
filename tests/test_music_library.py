@@ -24,13 +24,14 @@ def test_scan_music_files_filters_to_audio_ext_and_sorts_results(tmp_path):
     tracks = scan_music_files([music_dir])
 
     assert [track.path for track in tracks] == [str(valid_a), str(valid_b)]
-    assert tracks[0].title == 'track one'
-    assert tracks[1].title == 'track two'
+    assert tracks[0].title == 'track_one'
+    assert tracks[1].title == 'track_two'
 
 
-def test_scan_keeps_original_title_capitalization(tmp_path):
-    (tmp_path / 'Bohemian_Rhapsody-Live.mp3').write_text('audio')
-    assert scan_music_files([tmp_path])[0].title == 'Bohemian Rhapsody Live'
+def test_scan_keeps_the_file_name_exactly(tmp_path):
+    name = 'Bohemian Rhapsody (Live) - Queen $ & [Remix] 100%'
+    (tmp_path / f'{name}.mp3').write_text('audio')
+    assert scan_music_files([tmp_path])[0].title == name
 
 
 def _id3_frame(frame_id, body):
@@ -68,7 +69,7 @@ def test_tracks_from_index_filters_types_dedupes_and_sorts():
     from app.music_library import tracks_from_index
 
     paths = ['/m/Zebra.mp3', '/w/voice-note.opus', '/d/notes.txt', '/m/Zebra.mp3', '/m/apple_pie.FLAC']
-    assert [t.title for t in tracks_from_index(paths)] == ['apple pie', 'voice note', 'Zebra']
+    assert [t.title for t in tracks_from_index(paths)] == ['apple_pie', 'voice-note', 'Zebra']
 
 
 def test_album_art_lookup_survives_unlistable_folder(tmp_path, monkeypatch):

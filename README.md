@@ -20,13 +20,25 @@
 
 ---
 
-## ✨ What's new in 1.0.8
+## ✨ What's new in 1.0.9
 
 ### 💿 Spin the cover to change songs
 
 Turn the big cover on the Now Playing screen like a DJ turntable: **spin it right for the next song,
-left for the previous one.** A quarter turn is enough, and the cover springs back with a little bounce.
-Turn it on in **Settings → Player**.
+left for the previous one.** A quarter turn is enough. When the song changes, the cover finishes a full,
+smooth 360° turn; a smaller turn just springs back. Turn it on in **Settings → Player**.
+
+<p align="center">
+  <img src="docs/screenshots/spin-mode.png" alt="Now Playing in spin mode: shuffle and repeat at the top, play beside the timeline" width="260">
+</p>
+
+With spinning on, the player gets its own turntable layout: the spin replaces ◀◀ ▶▶, **shuffle and repeat**
+move to the top bar, and **play/pause** sits beside the timeline.
+
+### 🏷️ Your song names, exactly as you wrote them
+
+Song names now keep every character of the file name: dashes, underscores, parentheses, brackets, `$`, `&`,
+`%` and more. "Song - Artist (Remix)" stays exactly "Song - Artist (Remix)".
 
 ### 🌐 Four cover styles
 
@@ -39,9 +51,9 @@ Choose how the Now Playing cover looks in **Settings → Cover style**:
 | Style | Look |
 |---|---|
 | **Rounded square** | The classic cover, the default |
-| **Glossy sphere** | A round cover with a light shine on top, like a little planet |
+| **Glossy sphere** | A shiny ball like a little planet: dark curved edges, a bright highlight and a colored glow |
 | **Vinyl record** | A grooved record with your cover as its label, turning while the song plays |
-| **Glass coin** | A round cover with a bright rim and a glassy shine |
+| **Glass coin** | A flat cover set in a see-through glass rim, with a diagonal glass streak |
 
 Also in this version: round covers in the song lists now always show the right way up.
 

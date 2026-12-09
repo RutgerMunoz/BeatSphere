@@ -99,7 +99,14 @@ class NowPlayingView(FloatLayout):
         cover_btn = Pressable(text='✎', icon=True, font_size='20sp', size_hint_x=None, width=dp(48), radius=dp(24),
                               bg_role='surface')
         cover_btn.bind(on_release=lambda *_: app().pick_song_cover())
-        for widget in (close, self.source_label, cover_btn, self.fav_btn):
+        # spin mode: shuffle and repeat move up here (the spin replaces ◀◀ ▶▶)
+        self.spin_shuffle = Pressable(text='⇄', icon=True, font_size='18sp', size_hint_x=None, width=dp(48),
+                                      radius=dp(24), bg_role='surface')
+        self.spin_repeat = Pressable(text='↻', icon=True, font_size='20sp', size_hint_x=None, width=dp(48),
+                                     radius=dp(24), bg_role='surface')
+        self.spin_shuffle.bind(on_release=lambda *_: app().toggle_shuffle())
+        self.spin_repeat.bind(on_release=lambda *_: app().cycle_repeat())
+        for widget in (close, self.spin_shuffle, self.spin_repeat, self.source_label, cover_btn, self.fav_btn):
             top.add_widget(widget)
         col.add_widget(top)
 
@@ -117,15 +124,23 @@ class NowPlayingView(FloatLayout):
                              value_track_width=dp(4), cursor_size=(dp(18), dp(18)), background_width=dp(30))
         self._dragging = False
         self.slider.bind(on_touch_down=self._drag_start, on_touch_up=self._seek)
-        col.add_widget(self.slider)
+        timeline = BoxLayout(orientation='vertical', size_hint_y=None, height=dp(52))
+        timeline.add_widget(self.slider)
         times = BoxLayout(size_hint_y=None, height=dp(18))
         self.elapsed = ThemedLabel(text='0:00', role='muted', font_size='12sp')
         self.total = ThemedLabel(text='0:00', role='muted', font_size='12sp', halign='right')
         times.add_widget(self.elapsed)
         times.add_widget(self.total)
-        col.add_widget(times)
+        timeline.add_widget(times)
+        timeline_row = BoxLayout(size_hint_y=None, height=dp(72), spacing=dp(14))
+        timeline_row.add_widget(timeline)
+        self.spin_play = Pressable(text='▶', icon=True, font_size='26sp', radius=dp(36), gradient=True,
+                                   size_hint=(None, None), size=(dp(72), dp(72)))  # spin mode: play beside the timeline
+        self.spin_play.bind(on_release=lambda *_: app().toggle_play())
+        timeline_row.add_widget(self.spin_play)
+        col.add_widget(timeline_row)
 
-        controls = BoxLayout(size_hint_y=None, height=dp(84), spacing=dp(10), padding=[0, dp(6)])
+        self.controls = controls = BoxLayout(size_hint_y=None, height=dp(84), spacing=dp(10), padding=[0, dp(6)])
         self.shuffle_btn = Pressable(text='⇄', icon=True, font_size='20sp', radius=dp(24), bg_role='surface')
         prev_btn = Pressable(text='◀◀', icon=True, font_size='20sp', radius=dp(26), bg_role='surface')
         self.play_btn = Pressable(text='▶', icon=True, font_size='30sp', radius=dp(36), gradient=True,
@@ -144,7 +159,16 @@ class NowPlayingView(FloatLayout):
         self.add_widget(col)
 
         self.bind(pos=self._redraw, size=self._redraw)
-        app().bind(palette=self._redraw)
+        app().bind(palette=self._redraw, spin_skip=self._layout_for_spin)
+        self._layout_for_spin()
+
+    def _layout_for_spin(self, *_):
+        """Spin mode: no ◀◀ ▶▶ row; shuffle and repeat in the top bar, play beside the timeline."""
+        spin = app().spin_skip
+        for widget, width in ((self.spin_shuffle, dp(48)), (self.spin_repeat, dp(48)), (self.spin_play, dp(72))):
+            widget.width, widget.opacity, widget.disabled = (width if spin else 0), int(spin), not spin
+        self.controls.height, self.controls.opacity, self.controls.disabled = (0 if spin else dp(84)), int(not spin), spin
+        self.source_label.opacity = int(not spin)
 
     def _redraw(self, *_):
         palette = app().palette
@@ -168,12 +192,13 @@ class NowPlayingView(FloatLayout):
         self.artist.text = artist
         self.art.source = cover
         self.art.spinning = playing
-        self.play_btn.text = '❚❚' if playing else '▶'
+        self.play_btn.text = self.spin_play.text = '❚❚' if playing else '▶'
         self.fav_btn.text = '♥' if favorite else '♡'
         self.fav_btn.fg_role = 'primary' if favorite else 'text'
-        self.shuffle_btn.selected = shuffle
-        self.repeat_btn.selected = repeat != 'off'
-        self.repeat_btn.text = '↻1' if repeat == 'one' else '↻'
+        for shuffle_btn, repeat_btn in ((self.shuffle_btn, self.repeat_btn), (self.spin_shuffle, self.spin_repeat)):
+            shuffle_btn.selected = shuffle
+            repeat_btn.selected = repeat != 'off'
+            repeat_btn.text = '↻1' if repeat == 'one' else '↻'
         self.set_position(position, length)
 
     def set_position(self, position, length):

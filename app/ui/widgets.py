@@ -631,8 +631,7 @@ def radial_texture(*stops):
     return _radial_cache[stops]
 
 
-EDGE_SHADE = ((0, (0, 0, 0, 0)), (0.55, (0, 0, 0, 10)), (0.85, (0, 0, 20, 90)), (1, (0, 0, 30, 190)))
-COIN_EDGE = ((0, (0, 0, 0, 0)), (0.86, (0, 0, 0, 0)), (1, (0, 0, 0, 110)))
+EDGE_SHADE = ((0, (0, 0, 0, 0)), (0.45, (0, 0, 0, 0)), (0.75, (0, 0, 25, 110)), (1, (0, 0, 35, 235)))
 SHINE = ((0, (255, 255, 255, 170)), (1, (255, 255, 255, 0)))
 SHADOW = ((0, (0, 0, 0, 150)), (1, (0, 0, 0, 0)))
 
@@ -747,8 +746,12 @@ class AlbumArt(Widget):
             art.add(Color(1, 1, 1, 1))
             art.add(Ellipse(texture=round_cover(self._texture), **box))
             art.add(Ellipse(texture=radial_texture(*EDGE_SHADE), **box))
-            overlay.add(Color(1, 1, 1, 1))
-            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.32, cy + d * 0.1), size=(d * 0.44, d * 0.3)))
+            overlay.add(Color(1, 1, 1, 1))  # a ball: big soft highlight, a bright hot spot, light bouncing off the bottom
+            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.36, cy + d * 0.06), size=(d * 0.5, d * 0.36)))
+            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.24, cy + d * 0.2), size=(d * 0.13, d * 0.09)))
+            overlay.add(Color(*app().palette['accent'][:3], 0.75))
+            overlay.add(SmoothLine(ellipse=(cx - d / 2 + dp(3), cy - d / 2 + dp(3), d - dp(6), d - dp(6), 105, 200),
+                                   width=dp(2.5)))
         elif style == 'vinyl':
             self._record = Rotate()
             art.add(PushMatrix())
@@ -769,17 +772,23 @@ class AlbumArt(Widget):
             overlay.add(Color(1, 1, 1, 0.09))  # vinyl sheen: two soft wedges of reflected light
             overlay.add(Ellipse(angle_start=300, angle_end=335, **box))
             overlay.add(Ellipse(angle_start=120, angle_end=155, **box))
-        else:  # coin
+        else:  # coin: flat cover set in a thick bevelled rim, under a diagonal streak of glass
+            band = d * 0.07
+            art.add(Color(1, 1, 1, 0.22))  # see-through glass rim, lit from the top-left...
+            art.add(Ellipse(angle_start=-135, angle_end=45, **box))
+            art.add(Color(0, 0, 0, 0.22))  # ...and in shade at the bottom-right
+            art.add(Ellipse(angle_start=45, angle_end=225, **box))
+            face = d - band * 2
+            art.add(Color(0, 0, 0, 0.55))
+            art.add(Ellipse(pos=(cx - face / 2 - dp(1.5), cy - face / 2 - dp(1.5)), size=(face + dp(3), face + dp(3))))
             art.add(Color(1, 1, 1, 1))
-            art.add(Ellipse(texture=round_cover(self._texture), **box))
-            art.add(Ellipse(texture=radial_texture(*COIN_EDGE), **box))
-            overlay.add(Color(1, 1, 1, 0.55))
-            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - d * 0.4, cy + d * 0.02), size=(d * 0.5, d * 0.36)))
-            rim = d - dp(4)
-            overlay.add(Color(1, 1, 1, 0.85))
-            overlay.add(SmoothLine(ellipse=(cx - rim / 2, cy - rim / 2, rim, rim, 270, 450), width=dp(2.5)))
-            overlay.add(Color(*app().palette['primary']))
-            overlay.add(SmoothLine(ellipse=(cx - rim / 2, cy - rim / 2, rim, rim, 90, 270), width=dp(2.5)))
+            art.add(Ellipse(texture=round_cover(self._texture), pos=(cx - face / 2, cy - face / 2), size=(face, face)))
+            overlay.add(PushMatrix())
+            overlay.add(Rotate(angle=45, origin=(cx - face * 0.12, cy + face * 0.12)))
+            overlay.add(Color(1, 1, 1, 0.45))
+            overlay.add(Ellipse(texture=radial_texture(*SHINE), pos=(cx - face * 0.12 - face * 0.4, cy + face * 0.12 - face * 0.07),
+                                size=(face * 0.8, face * 0.14)))
+            overlay.add(PopMatrix())
 
     # ---------- spin the cover to change songs (Settings > Player) ----------
 
@@ -804,7 +813,7 @@ class AlbumArt(Widget):
         if abs(self.turn) >= self.SKIP_TURN:
             touch.ungrab(self)
             app().spin_track(1 if self.turn > 0 else -1)
-            self._settle()
+            self._finish_turn()
         return True
 
     def on_touch_up(self, touch):
@@ -816,6 +825,15 @@ class AlbumArt(Widget):
 
     def _settle(self):
         animate(self, 0.35, 'out_back', turn=0)
+
+    def _finish_turn(self):
+        """The song changed: the cover completes a full turn the way it was spun, then counts from 0 again."""
+        if not app().motion:
+            self.turn = 0
+            return
+        spin = Animation(turn=360 if self.turn > 0 else -360, d=0.5, t='out_cubic')
+        spin.bind(on_complete=lambda *_: setattr(self, 'turn', 0))
+        spin.start(self)
 
 
 class ImageButton(ButtonBehavior, AsyncImage):

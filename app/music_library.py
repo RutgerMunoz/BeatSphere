@@ -33,9 +33,8 @@ class Track:
 
 
 def _normalize_title(file_path: Path) -> str:
-    """Cleans a filename so it looks like a readable song title."""
-    title = file_path.stem.replace('_', ' ').replace('-', ' ')
-    return ' '.join(title.split())
+    """The song's name exactly as the user wrote the file name (dashes, brackets, $, & all kept)."""
+    return file_path.stem.strip()
 
 
 def tracks_from_index(paths: Iterable[str]) -> list[Track]:

@@ -23,7 +23,7 @@ source.exclude_patterns = tests/**, build/**, dist/**
 source.exclude_dirs = tests, bin, .venv, brotli, googletest, highway, lcms, lodepng, sjpeg, skcms
 
 # (str) Application versioning
-version = 1.0.8
+version = 1.0.9
 
 # (str) Application requirements
 requirements = python3,kivy,tinytag
