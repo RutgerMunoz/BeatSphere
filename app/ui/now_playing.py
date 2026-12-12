@@ -8,7 +8,8 @@ from kivy.uix.slider import Slider
 from kivy.uix.widget import Widget
 
 from app.library_views import fmt_time
-from app.ui.widgets import AlbumArt, Card, EqualizerBars, Pressable, ThemedLabel, animate, app, gradient_texture
+from app.ui.widgets import (AlbumArt, Card, EqualizerBars, Pressable, ThemedLabel, animate, app, cover_fill,
+                            gradient_texture)
 
 
 class MiniPlayer(Card):
@@ -85,6 +86,11 @@ class NowPlayingView(FloatLayout):
             self._bg = Rectangle()
             self._tint = Color(0, 0, 0, 0)
             self._tint_rect = Rectangle()
+            self._cover_color = Color(1, 1, 1, 0)  # "Full background" cover style
+            self._cover = Rectangle()
+            self._fade = Rectangle()  # cover fades into the background behind the controls
+            self._scrim = Rectangle()  # darker top so the buttons stay readable
+        self._cover_path = ''
         col = BoxLayout(orientation='vertical', padding=[dp(22), dp(14), dp(22), dp(26)], spacing=dp(10),
                         pos_hint={'x': 0, 'y': 0})  # follows the view as it slides; FloatLayout leaves unhinted children behind
 
@@ -99,6 +105,9 @@ class NowPlayingView(FloatLayout):
         cover_btn = Pressable(text='✎', icon=True, font_size='20sp', size_hint_x=None, width=dp(48), radius=dp(24),
                               bg_role='surface')
         cover_btn.bind(on_release=lambda *_: app().pick_song_cover())
+        lyrics_btn = Pressable(text='♪', icon=True, font_size='22sp', size_hint_x=None, width=dp(48), radius=dp(24),
+                               bg_role='surface')
+        lyrics_btn.bind(on_release=lambda *_: app().show_lyrics())
         # spin mode: shuffle and repeat move up here (the spin replaces ◀◀ ▶▶)
         self.spin_shuffle = Pressable(text='⇄', icon=True, font_size='18sp', size_hint_x=None, width=dp(48),
                                       radius=dp(24), bg_role='surface')
@@ -106,7 +115,8 @@ class NowPlayingView(FloatLayout):
                                      radius=dp(24), bg_role='surface')
         self.spin_shuffle.bind(on_release=lambda *_: app().toggle_shuffle())
         self.spin_repeat.bind(on_release=lambda *_: app().cycle_repeat())
-        for widget in (close, self.spin_shuffle, self.spin_repeat, self.source_label, cover_btn, self.fav_btn):
+        for widget in (close, self.spin_shuffle, self.spin_repeat, self.source_label, lyrics_btn, cover_btn,
+                       self.fav_btn):
             top.add_widget(widget)
         col.add_widget(top)
 
@@ -159,7 +169,7 @@ class NowPlayingView(FloatLayout):
         self.add_widget(col)
 
         self.bind(pos=self._redraw, size=self._redraw)
-        app().bind(palette=self._redraw, spin_skip=self._layout_for_spin)
+        app().bind(palette=self._redraw, spin_skip=self._layout_for_spin, cover_style=self._redraw)
         self._layout_for_spin()
 
     def _layout_for_spin(self, *_):
@@ -176,6 +186,16 @@ class NowPlayingView(FloatLayout):
         self._bg.pos, self._bg.size = self.pos, self.size
         self._tint.rgba = list(palette['primary'][:3]) + [0.06]
         self._tint_rect.pos, self._tint_rect.size = self.pos, self.size
+        full = app().cover_style == 'full' and self.width and self.height
+        texture = cover_fill(self._cover_path or 'assets/icon.png', self.width / self.height) if full else None
+        self._cover_color.a = 1 if texture is not None else 0
+        self._cover.texture = texture
+        self._cover.pos, self._cover.size = self.pos, self.size
+        fade_h = self.height * 0.62
+        self._fade.texture = gradient_texture(list(palette['bg'][:3]) + [1], list(palette['bg'][:3]) + [0])
+        self._fade.pos, self._fade.size = self.pos, (self.width, fade_h)
+        self._scrim.texture = gradient_texture((0, 0, 0, 0), (0, 0, 0, 0.45))
+        self._scrim.pos, self._scrim.size = (self.x, self.top - self.height * 0.22), (self.width, self.height * 0.22)
 
     def open(self):
         self.is_open = True
@@ -191,6 +211,9 @@ class NowPlayingView(FloatLayout):
         self.title.text = title
         self.artist.text = artist
         self.art.source = cover
+        if cover != self._cover_path:
+            self._cover_path = cover
+            self._redraw()
         self.art.spinning = playing
         self.play_btn.text = self.spin_play.text = '❚❚' if playing else '▶'
         self.fav_btn.text = '♥' if favorite else '♡'

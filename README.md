@@ -20,7 +20,33 @@
 
 ---
 
-## ✨ What's new in 1.0.10
+## ✨ What's new in 1.1.0
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/full-background.png" alt="Now Playing with the cover as the full background" width="250"><br><sub><b>Full background</b></sub></td>
+    <td align="center"><img src="docs/screenshots/lyrics.png" alt="Timed lyrics with the current line highlighted" width="250"><br><sub><b>Lyrics</b></sub></td>
+    <td align="center"><img src="docs/screenshots/genres.png" alt="Songs grouped by genre" width="250"><br><sub><b>Genres</b></sub></td>
+  </tr>
+</table>
+
+### 🖼️ Full background
+
+A new choice in **Settings → Cover style**: the song's cover fills the whole Now Playing screen and fades
+softly into the background behind the controls.
+
+### 🎤 Lyrics
+
+Tap **♪** on the Now Playing screen (or **Lyrics** in a song's ⋮ menu). BeatSphere shows the lyrics saved in
+the song file; if there are none, **Download lyrics** finds them for free on [LRCLIB](https://lrclib.net), an
+open lyrics library, or **Import file** uses a `.lrc` or `.txt` file from your phone. Lyrics are saved for each
+song, and timed lyrics light up the line being sung.
+
+### 🎼 Genres
+
+The **Folders** tab now has a **Genres** view that groups your music by genre. BeatSphere uses the genre in
+each song file and, when there isn't one, looks up the artist on [MusicBrainz](https://musicbrainz.org), a free,
+open music database. You can always set a song's genre yourself from its ⋮ menu → **Genre**.
 
 ### 💿 Spin the cover to change songs
 
@@ -76,7 +102,8 @@ styles, in your own language.
 - **Playlists, folders and mixes.** Create, rename, reorder and decorate playlists; browse by folder;
   play Shuffle all, Favorites, Recently played or Discover mixes.
 - **A player you can spin.** Spin the cover to change songs, and pick its style: rounded square, glossy sphere,
-  vinyl record or glass coin.
+  vinyl record, glass coin or full background.
+- **Lyrics and genres.** Timed lyrics that follow the song, and your music grouped by genre.
 - **Plays in the background.** Controls in the notification panel, on the lock screen and on headphones.
 - **Make it yours.** Six color styles, fonts, wallpapers and smooth animations you can turn off.
 - **28 languages.** Follows your phone's language, or choose one in Settings.
@@ -114,6 +141,7 @@ Donations are voluntary gifts and don't change the license (see section 8 of the
 
 - [Python](https://www.python.org/) and [Kivy](https://kivy.org/)
 - [tinytag](https://github.com/tinytag/tinytag) for song details and covers
+- [LRCLIB](https://lrclib.net) for lyrics and [MusicBrainz](https://musicbrainz.org) for genres
 - [python-for-android](https://github.com/kivy/python-for-android) and Buildozer for the Android app
 
 ## Run on a computer

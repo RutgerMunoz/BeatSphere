@@ -32,4 +32,10 @@ KEYS = (
     '{songs} back in BeatSphere', 'this song',
     'Player', 'Spin the cover to change songs: On', 'Spin the cover to change songs: Off',
     'Cover style', 'Rounded square', 'Glossy sphere', 'Vinyl record', 'Glass coin',
+    'Full background', 'Lyrics', 'Download lyrics', 'Import file',
+    'No lyrics for this song yet', 'Searching…', 'No lyrics found online for this song', 'Could not connect. Check your internet',
+    'Choose a lyrics file', 'Opens your files on the phone', 'Genres', 'Genre',
+    'Automatic', 'Genre: {genre}', 'Other', 'Classical',
+    'Soundtrack', 'Country', 'Folk', 'Gospel',
+    'Ambient', 'Latin', 'Electronic',
 )

@@ -61,7 +61,7 @@ def test_metadata_is_blank_for_untagged_files(tmp_path):
 
     song = tmp_path / 'plain.mp3'
     song.write_bytes(b'not really audio')
-    assert read_metadata(str(song)) == {'artist': '', 'album': '', 'duration': 0.0}
+    assert read_metadata(str(song)) == {'artist': '', 'album': '', 'genre': '', 'duration': 0.0}
     assert extract_cover(str(song), tmp_path) is None
 
 
@@ -116,3 +116,16 @@ def test_artwork_box_keeps_solid_and_off_centre_pictures():
     corner = _image(60, 40, lambda x, y: (255, 0, 0, 255) if x < 30 and y < 20 else (0, 0, 0, 0))
     assert artwork_box(corner, 60, 40, 4) == (0, 0, 30, 20)
     assert artwork_box(bytes(30), 10, 1, 3) == (0, 0, 10, 1)  # no alpha: nothing to trim
+
+
+def test_read_lyrics_and_genre_from_tags(tmp_path):
+    from app.music_library import read_lyrics, read_metadata
+
+    frames = (_id3_frame('TCON', b'\x03Rock')
+              + _id3_frame('USLT', b'\x03eng\x00' + b'[00:01.00]Hello lyric line'))
+    size = len(frames)
+    synchsafe = bytes([(size >> 21) & 127, (size >> 14) & 127, (size >> 7) & 127, size & 127])
+    song = tmp_path / 'song.mp3'
+    song.write_bytes(b'ID3\x03\x00\x00' + synchsafe + frames + b'\x00' * 64)
+    assert read_metadata(str(song))['genre'] == 'Rock'
+    assert read_lyrics(str(song)) == '[00:01.00]Hello lyric line'

@@ -132,9 +132,10 @@ def media_store_audio_paths():
 PICK_IMAGE_REQUEST_CODE = 4722
 
 
-def pick_image_from_system(folder, on_done):
+def pick_image_from_system(folder, on_done, mime='image/*', title='Choose a picture'):
     """Opens Android's picker (Google Photos, Drive, Gallery, Files...); calls on_done(path or None).
 
+    mime picks what can be chosen (pictures by default; '*/*' for lyrics files).
     The picked item is copied into `folder` so it keeps working after the original is moved or deleted.
     on_done runs on Android's thread; callers hop back to Kivy themselves.
     """
@@ -143,9 +144,9 @@ def pick_image_from_system(folder, on_done):
 
     intent_class = autoclass('android.content.Intent')
     intent = intent_class(intent_class.ACTION_GET_CONTENT)
-    intent.setType('image/*')
+    intent.setType(mime)
     intent.addCategory(intent_class.CATEGORY_OPENABLE)
-    chooser = intent_class.createChooser(intent, autoclass('java.lang.String')('Choose a picture'))
+    chooser = intent_class.createChooser(intent, autoclass('java.lang.String')(title))
 
     def on_result(request_code, result_code, data):
         if request_code != PICK_IMAGE_REQUEST_CODE:
@@ -157,7 +158,7 @@ def pick_image_from_system(folder, on_done):
         os.makedirs(folder, exist_ok=True)
         # Kivy chooses an image decoder by file extension, so keep the picture's real type
         mime = mActivity.getContentResolver().getType(data.getData()) or ''
-        suffix = {'image/png': '.png', 'image/webp': '.webp'}.get(mime, '.jpg')
+        suffix = {'image/png': '.png', 'image/webp': '.webp'}.get(mime, '.jpg' if mime.startswith('image') else '.txt')
         target = os.path.join(folder, f'picked_{int(time.time() * 1000)}{suffix}')
         copied = autoclass('com.beatsphere.media.UriFiles').copy(mActivity, data.getData(), target)
         on_done(target if copied else None)

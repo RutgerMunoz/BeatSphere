@@ -23,10 +23,10 @@ source.exclude_patterns = tests/**, build/**, dist/**
 source.exclude_dirs = tests, bin, .venv, brotli, googletest, highway, lcms, lodepng, sjpeg, skcms
 
 # (str) Application versioning
-version = 1.0.11
+version = 1.1.0
 
 # (str) Application requirements
-requirements = python3,kivy,tinytag
+requirements = python3,kivy,tinytag,certifi
 
 # (str) Presplash of the application
 presplash.filename = %(source.dir)s/assets/logo.png

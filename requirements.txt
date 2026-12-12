@@ -1,2 +1,3 @@
 Kivy>=2.3.0
 tinytag>=2.1
+certifi

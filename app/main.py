@@ -11,6 +11,7 @@ import os
 import shutil
 import threading
 import time
+import urllib.error
 import weakref
 from datetime import datetime
 from pathlib import Path
@@ -41,11 +42,13 @@ from app.favorite_playlist_ui import FavoritePlaylistScreen
 from app.i18n import LANGUAGES, set_language, tr
 from app.library_views import (LETTERS, apply_custom_order, filter_tracks, fmt_time, group_by_folder, make_mix,
                                sort_tracks)
-from app.music_library import extract_cover, read_metadata, scan_music_files, tracks_from_index
+from app.genres import GENRES, OTHER, broad_genre, lookup_artist, main_artist
+from app.lyrics import download as download_lyrics, parse_lrc, song_and_artist
+from app.music_library import extract_cover, read_lyrics, read_metadata, scan_music_files, tracks_from_index
 from app.player_state import PlayerState
 from app.library_views import find_images
 from app.ui.brand import WORDMARK, IntroOverlay, LivingLogo
-from app.ui.dialogs import ConfirmDialog, InfoDialog, OptionsSheet, SongPicker, TextPrompt
+from app.ui.dialogs import ConfirmDialog, InfoDialog, LyricsSheet, OptionsSheet, SongPicker, TextPrompt
 from app.ui.image_picker import ImagePicker
 from app.ui.now_playing import MiniPlayer, NowPlayingView
 from app.ui.theme import FONT_CHOICES, ICON_FONT, THEMES, songs_label
@@ -54,7 +57,7 @@ from app.ui.widgets import (Card, ImageButton, NavBar, PlaylistTile, Pressable, 
 
 HEADER_HEIGHT = dp(56)
 COVER_STYLES = [('square', 'Rounded square'), ('sphere', 'Glossy sphere'), ('vinyl', 'Vinyl record'),
-                ('coin', 'Glass coin')]
+                ('coin', 'Glass coin'), ('full', 'Full background')]
 SONGS_TOP_HEIGHT = dp(48 + 40 + 44 + 38 + 3 * 10)  # search, letters, actions, order rows + spacing
 TABS = [('Songs', '♫'), ('Playlists', '☰'), ('Folders', '▤'), ('Mix', '⇄'), ('Settings', '⚙')]
 
@@ -90,12 +93,18 @@ class BeatSphereApp(App):
         self.covers = {}
         self.meta_store = JsonStore(os.path.join(self.user_data_dir, 'song_info.json'))
         # 'songs2': entries saved before Android covers were used say "no cover" for songs that have one
-        self.song_info = dict(self.meta_store.get('songs2')['info']) if self.meta_store.exists('songs2') else {}
+        self.song_cache = dict(self.meta_store.get('songs2')['info']) if self.meta_store.exists('songs2') else {}
         self._meta_lock = threading.Lock()  # one reader at a time: rescans used to race on the same songs
+        self._genre_lock = threading.Lock()
         self.wallpapers_loaded = False
         self.custom_covers = {}  # song path -> user-chosen image
         self.playlist_covers = {}  # playlist name -> user-chosen image
         self.custom_titles = {}  # song path -> name the user gave it (the file itself is never renamed)
+        self.custom_genres = {}  # song path -> genre the user picked
+        self.genre_store = JsonStore(os.path.join(self.user_data_dir, 'genres.json'))
+        # artist -> broad genre found on MusicBrainz ('' = looked up, nothing found)
+        self.artist_genres = dict(self.genre_store.get('artists')['genres']) if self.genre_store.exists('artists') else {}
+        self.folder_view = 'folders'  # Folders tab shows folders or genres
         self.file_titles = {}  # song path -> name derived from the file, to undo a rename
         self.hidden = set()  # songs removed from BeatSphere but still on the phone
         self.custom_order = []  # "My order" for the Songs tab
@@ -408,7 +417,7 @@ class BeatSphereApp(App):
         about.add_widget(Image(source='assets/icon.png', size_hint_x=None, width=dp(52)))
         about_texts = BoxLayout(orientation='vertical')
         about_texts.add_widget(ThemedLabel(text='BeatSphere', bold=True, font_size='16sp'))
-        about_texts.add_widget(ThemedLabel(text='Version 1.0.11', role='muted', font_size='12sp'))
+        about_texts.add_widget(ThemedLabel(text='Version 1.1.0', role='muted', font_size='12sp'))
         about.add_widget(about_texts)
         box.add_widget(Widget(size_hint_y=None, height=dp(6)))
         box.add_widget(about)
@@ -511,7 +520,7 @@ class BeatSphereApp(App):
         self.file_titles = {track.path: track.title for track in tracks}
         for track in tracks:
             track.title = self.custom_titles.get(track.path, track.title)
-            cached = self.song_info.get(track.path)
+            cached = self.song_cache.get(track.path)
             if cached:  # last launch's covers and details, so the first screen already shows them
                 self.covers.setdefault(track.path, cached['cover'])
                 self.meta.setdefault(track.path, cached['meta'])
@@ -552,10 +561,57 @@ class BeatSphereApp(App):
         try:
             with self._meta_lock:
                 self._read_metadata_of(tracks)
+            with self._genre_lock:  # slow online lookups, outside the metadata lock so new songs still load quickly
+                self._find_genres(tracks)
         finally:
             if platform == 'android':
                 from jnius import detach
                 detach()  # a thread that used Java (Android covers) must let go of it before it ends
+
+    # ---------- genres ----------
+
+    def song_artist(self, path):
+        return main_artist(self.file_titles.get(path, Path(path).stem), self.meta.get(path, {}).get('artist', ''))
+
+    def genre_of(self, path):
+        """The user's choice, else the genre in the file's tags, else the artist's genre online, else Other."""
+        return (self.custom_genres.get(path) or broad_genre(self.meta.get(path, {}).get('genre'))
+                or self.artist_genres.get(self.song_artist(path)) or OTHER)
+
+    def _find_genres(self, tracks):
+        """Worker thread: looks up on MusicBrainz the artists of songs with no genre in their tags."""
+        artists = {}  # artist -> one of their songs, to find the right artist among namesakes
+        for t in tracks:
+            if not broad_genre(self.meta.get(t.path, {}).get('genre')):
+                artists.setdefault(self.song_artist(t.path), song_and_artist(self.file_titles.get(t.path, t.title))[0])
+        todo = [(a, song) for a, song in artists.items() if a and a not in self.artist_genres]
+        for i, (artist, song) in enumerate(todo, 1):
+            try:
+                self.artist_genres[artist] = lookup_artist(artist, song)
+            except urllib.error.HTTPError:  # the service is busy: leave this artist for next time, keep going
+                time.sleep(10)
+                continue
+            except Exception:  # offline: try again next launch
+                break
+            if i % 10 == 0 or i == len(todo):
+                Clock.schedule_once(lambda dt: self._genres_found())
+            time.sleep(1.1)  # MusicBrainz allows about one request per second
+
+    def _genres_found(self):
+        self.genre_store.put('artists', genres=dict(self.artist_genres))
+        if self.folder_view == 'genres' and self.nav.current == 'Folders' and self.back_action is None:
+            self.render_folders()
+
+    def choose_genre(self, path):
+        def pick(genre):
+            if genre:
+                self.custom_genres[path] = genre
+            else:
+                self.custom_genres.pop(path, None)
+            self._save_library_data()
+            self.toast(tr('Genre: {genre}').format(genre=tr(self.genre_of(path))))
+        options = [(tr('Automatic'), lambda: pick(''))] + [(genre, lambda g=genre: pick(g)) for genre in GENRES + [OTHER]]
+        OptionsSheet(tr('Genre'), options).open()
 
     def _read_metadata_of(self, tracks):
         changed = 0
@@ -565,8 +621,11 @@ class BeatSphereApp(App):
             except OSError:
                 continue
             stamp = [stat.st_size, int(stat.st_mtime)]
-            cached = self.song_info.get(track.path)
+            cached = self.song_cache.get(track.path)
             if cached and cached['stamp'] == stamp and (not cached['cover'] or os.path.exists(cached['cover'])):
+                if 'genre' not in cached['meta']:  # saved before genres were read
+                    cached['meta'] = read_metadata(track.path)
+                    changed += 1
                 self.meta[track.path] = cached['meta']
                 self.covers.setdefault(track.path, cached['cover'])
                 continue
@@ -578,15 +637,15 @@ class BeatSphereApp(App):
                 Logger.exception('BeatSphere: cannot read %s', track.path)
                 self.covers[track.path] = ''
                 continue
-            self.song_info[track.path] = {'stamp': stamp, 'meta': self.meta[track.path], 'cover': cover}
+            self.song_cache[track.path] = {'stamp': stamp, 'meta': self.meta[track.path], 'cover': cover}
             changed += 1
             if changed in (5, 15) or changed % 25 == 0:  # big first run: covers show up while the rest load
                 Clock.schedule_once(lambda dt: self.refresh_lists())
             if changed % 100 == 0:  # closing the app mid-way keeps what was read so far
-                Clock.schedule_once(lambda dt: self.meta_store.put('songs2', info=dict(self.song_info)))
+                Clock.schedule_once(lambda dt: self.meta_store.put('songs2', info=dict(self.song_cache)))
             time.sleep(0.002)  # yield to the UI thread between files
         if changed:
-            Clock.schedule_once(lambda dt: self.meta_store.put('songs2', info=dict(self.song_info)))
+            Clock.schedule_once(lambda dt: self.meta_store.put('songs2', info=dict(self.song_cache)))
         Clock.schedule_once(lambda dt: self.refresh_lists())
 
     def refresh_lists(self):
@@ -772,15 +831,31 @@ class BeatSphereApp(App):
             self._save_library_data()
             self.render_playlists()
 
-    def render_folders(self):
+    def render_folders(self, view=None):
         page = self.pages['Folders']
         self.back_action = None
+        self.folder_view = view or self.folder_view
         page.clear_widgets()
+        switch = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        for key, label in (('folders', 'Folders'), ('genres', 'Genres')):
+            chip = Pressable(text=label, size_hint_x=None, width=dp(110), radius=dp(20),
+                             selected=key == self.folder_view)
+            chip.bind(on_release=lambda _, k=key: self.render_folders(k))
+            switch.add_widget(chip)
+        switch.add_widget(Widget())
+        page.add_widget(switch)
         column = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(8))
         column.bind(minimum_height=column.setter('height'))
-        for folder, tracks in group_by_folder(self.tracks).items():
-            name = Path(folder).name or folder
-            row = Pressable(text=f'{icon_text("▤", name)}\n[size=12sp]{songs_label(len(tracks))}[/size]', markup=True,
+        if self.folder_view == 'genres':
+            groups = {}
+            for track in self.tracks:
+                groups.setdefault(self.genre_of(track.path), []).append(track)
+            # biggest genres first, "Other" last
+            items = [(tr(g), '♫', t) for g, t in sorted(groups.items(), key=lambda gt: (gt[0] == OTHER, -len(gt[1])))]
+        else:
+            items = [(Path(folder).name or folder, '▤', tracks) for folder, tracks in group_by_folder(self.tracks).items()]
+        for name, glyph, tracks in items:
+            row = Pressable(text=f'{icon_text(glyph, name)}\n[size=12sp]{songs_label(len(tracks))}[/size]', markup=True,
                             size_hint_y=None, height=dp(64), radius=dp(18), halign='left', valign='middle',
                             padding=[dp(18), 0])
             row.bind(size=lambda w, *_: setattr(w, 'text_size', w.size))
@@ -901,6 +976,7 @@ class BeatSphereApp(App):
             self.custom_covers = dict(saved.get('song_covers', {}))
             self.playlist_covers = dict(saved.get('playlist_covers', {}))
             self.custom_titles = dict(saved.get('song_titles', {}))
+            self.custom_genres = dict(saved.get('song_genres', {}))
             self.hidden = set(saved.get('hidden', []))
             self.custom_order = list(saved.get('song_order', []))
 
@@ -909,7 +985,8 @@ class BeatSphereApp(App):
         self.store.put('library', favorites=self.library_screen.favorite_tracks,
                        playlists={n: self.library_screen.playlist_tracks.get(n, []) for n in self.library_screen.playlists},
                        song_covers=self.custom_covers, playlist_covers=self.playlist_covers,
-                       song_titles=self.custom_titles, hidden=sorted(self.hidden), song_order=self.custom_order)
+                       song_titles=self.custom_titles, hidden=sorted(self.hidden), song_order=self.custom_order,
+                       song_genres=self.custom_genres)
 
     def _save_settings(self):
         self.store.put('settings', theme=self.theme_name, font=self.font, wallpaper=self.wallpaper, motion=self.motion,
@@ -998,6 +1075,8 @@ class BeatSphereApp(App):
              lambda: self.toggle_favorite(path)),
             (icon_text('+', 'Add to a playlist'), lambda: self.choose_playlist_for(path)),
             (icon_text('ℹ', 'Info'), lambda: self.song_info(path)),
+            (icon_text('♪', 'Lyrics'), lambda: self.show_lyrics(path)),
+            (icon_text('♫', 'Genre'), lambda: self.choose_genre(path)),
         ]
         if playlist == 'Favorites':
             options.pop(2)  # already covered by "Remove from this playlist"
@@ -1009,6 +1088,64 @@ class BeatSphereApp(App):
         ]
         OptionsSheet(self.titles.get(path, Path(path).stem), options).open()
 
+    # ---------- lyrics ----------
+
+    def _lyrics_file(self, path):
+        return os.path.join(self.user_data_dir, 'lyrics', hashlib.md5(path.encode('utf-8')).hexdigest() + '.lrc')
+
+    def _save_lyrics(self, path, text):
+        os.makedirs(os.path.dirname(self._lyrics_file(path)), exist_ok=True)
+        with open(self._lyrics_file(path), 'w', encoding='utf-8') as file:
+            file.write(text)
+
+    def show_lyrics(self, path=None):
+        """Lyrics saved for the song (downloaded or imported), else the ones inside the file."""
+        path = path or self.state.current_track()
+        if not path:
+            return
+        try:
+            with open(self._lyrics_file(path), encoding='utf-8') as file:
+                text = file.read()
+        except OSError:
+            text = read_lyrics(path)
+        position = lambda: self.player.position() if path == self.loaded_path else -1
+        LyricsSheet(self.titles.get(path, Path(path).stem), parse_lrc(text), position,
+                    lambda sheet: self.download_song_lyrics(path, sheet),
+                    lambda sheet: self.import_song_lyrics(path, sheet)).open()
+
+    def download_song_lyrics(self, path, sheet):
+        sheet.set_lines([], 'Searching…')
+        meta = self.meta.get(path, {})
+
+        def work():
+            try:
+                text, problem = download_lyrics(self.file_titles.get(path, Path(path).stem), meta.get('artist', ''),
+                                                meta.get('duration', 0)), ''
+            except Exception:
+                text, problem = '', 'Could not connect. Check your internet'
+            if text:
+                self._save_lyrics(path, text)
+            Clock.schedule_once(lambda dt: sheet.set_lines(parse_lrc(text)) if text else
+                                sheet.set_lines([], problem or 'No lyrics found online for this song'))
+        threading.Thread(target=work, daemon=True).start()
+
+    def import_song_lyrics(self, path, sheet):
+        """A .lrc or .txt file from the phone (Files, Drive, Downloads...) becomes this song's lyrics."""
+        if platform != 'android':
+            self.toast('Opens your files on the phone')
+            return
+
+        def picked(copy):
+            if not copy:
+                return
+            with open(copy, encoding='utf-8', errors='replace') as file:
+                text = file.read()
+            os.remove(copy)
+            self._save_lyrics(path, text)
+            sheet.set_lines(parse_lrc(text))
+        pick_image_from_system(self._picked_dir(), lambda copy: Clock.schedule_once(lambda dt: picked(copy)),
+                               mime='*/*', title=tr('Choose a lyrics file'))
+
     def song_info(self, path):
         meta = self.meta.get(path) or read_metadata(path)
         try:
@@ -1019,7 +1156,8 @@ class BeatSphereApp(App):
         file = Path(path)
         InfoDialog(self.titles.get(path, file.stem), [
             ('Artist', meta.get('artist') or 'Unknown'), ('Album', meta.get('album') or 'Unknown'),
-            ('Length', fmt_time(meta.get('duration', 0))), ('Format', file.suffix.lstrip('.').upper()),
+            ('Length', fmt_time(meta.get('duration', 0))), ('Genre', tr(self.genre_of(path))),
+            ('Format', file.suffix.lstrip('.').upper()),
             ('Size', size), ('Added', added), ('File', file.name), ('Folder', str(file.parent)),
         ]).open()
 

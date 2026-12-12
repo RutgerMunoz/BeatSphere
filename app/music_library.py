@@ -77,11 +77,22 @@ def _read_tags(path: str, image: bool = False):
 
 
 def read_metadata(path: str) -> dict:
-    """Returns artist, album and duration (seconds) from the file's tags; blanks when missing or unreadable."""
+    """Returns artist, album, genre and duration (seconds) from the file's tags; blanks when missing or unreadable."""
     tags = _read_tags(path)
     if tags is None:
-        return {'artist': '', 'album': '', 'duration': 0.0}
-    return {'artist': tags.artist or '', 'album': tags.album or '', 'duration': float(tags.duration or 0)}
+        return {'artist': '', 'album': '', 'genre': '', 'duration': 0.0}
+    return {'artist': tags.artist or '', 'album': tags.album or '', 'genre': tags.genre or '',
+            'duration': float(tags.duration or 0)}
+
+
+def read_lyrics(path: str) -> str:
+    """Lyrics saved inside the song file (MP3 USLT, Vorbis/FLAC LYRICS, ...); '' when there are none."""
+    tags = _read_tags(path)
+    other = (tags.other or {}) if tags is not None else {}
+    for key in ('lyrics', 'uslt', 'unsyncedlyrics'):
+        if other.get(key):
+            return other[key][0]
+    return ''
 
 
 def extract_cover(path: str, cache_dir: str | Path) -> str | None:

@@ -13,6 +13,7 @@ from kivy.uix.recycleview.views import RecycleDataViewBehavior
 from kivy.uix.scrollview import ScrollView
 
 from app.i18n import tr
+from app.lyrics import current_line
 from app.ui.widgets import Card, Pressable, ThemedInput, ThemedLabel, animate
 
 
@@ -209,3 +210,62 @@ class SongPicker(ModalView):
         self.dismiss()
         if self.chosen:
             self.on_done([t.path for t in self.tracks if t.path in self.chosen])
+
+
+class LyricsSheet(ModalView):
+    """A song's lyrics; timed lyrics light up the line being sung. Download/Import fill it in when it's empty."""
+
+    def __init__(self, title, lines, position, on_download, on_import, **kwargs):
+        super().__init__(size_hint=(0.94, 0.86), background_color=(0, 0, 0, 0), overlay_color=(0, 0, 0, 0.6),
+                         **kwargs)
+        self.position = position  # () -> seconds into the song
+        card = Card(orientation='vertical', padding=dp(16), spacing=dp(10), radius=dp(24))
+        card.add_widget(ThemedLabel(text=title, bold=True, font_size='18sp', size_hint_y=None, height=dp(30),
+                                    shorten=True, halign='center', translate=False))
+        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
+        self.column = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(6), padding=[dp(4), dp(8)])
+        self.column.bind(minimum_height=self.column.setter('height'))
+        self.scroll.add_widget(self.column)
+        card.add_widget(self.scroll)
+        buttons = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+        self.download_btn = Pressable(text='Download lyrics', radius=dp(18), gradient=True, bold=True)
+        self.download_btn.bind(on_release=lambda *_: on_download(self))
+        import_btn = Pressable(text='Import file', radius=dp(18))
+        import_btn.bind(on_release=lambda *_: on_import(self))
+        close = Pressable(text='Close', size_hint_x=0.6, radius=dp(18))
+        close.bind(on_release=lambda *_: self.dismiss())
+        for widget in (self.download_btn, import_btn, close):
+            buttons.add_widget(widget)
+        card.add_widget(buttons)
+        self.add_widget(card)
+        self.labels, self.lines, self.shown = [], [], -2
+        self.set_lines(lines)
+        self._tick = Clock.schedule_interval(self._follow, 0.3)
+        self.bind(on_dismiss=lambda *_: self._tick.cancel())
+
+    def set_lines(self, lines, message='No lyrics for this song yet'):
+        self.lines, self.shown = lines, -2
+        self.column.clear_widgets()
+        self.labels = []
+        for _, text in lines or [(None, message)]:
+            label = ThemedLabel(text=text, role='muted' if lines else 'text', font_size='17sp', halign='center',
+                                wrap=True, size_hint_y=None, translate=not lines)
+            label.bind(texture_size=lambda w, size: setattr(w, 'height', max(size[1], dp(24))))
+            self.labels.append(label)
+            self.column.add_widget(label)
+        if not any(seconds is not None for seconds, _ in lines or []):
+            for label in self.labels:  # plain lyrics: everything in full colour
+                label.role = 'text'
+        self.scroll.scroll_y = 1
+
+    def _follow(self, dt):
+        index = current_line(self.lines, self.position())
+        if index == self.shown or index < 0:
+            return
+        if 0 <= self.shown < len(self.labels):
+            self.labels[self.shown].role, self.labels[self.shown].bold = 'muted', False
+        self.shown = index
+        label = self.labels[index]
+        label.role, label.bold = 'text', True
+        if self.column.height > self.scroll.height:  # short lyrics already fit: don't push them down
+            self.scroll.scroll_to(label, padding=self.scroll.height * 0.4)

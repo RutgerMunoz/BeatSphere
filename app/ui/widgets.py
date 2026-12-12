@@ -76,6 +76,30 @@ def edge(line, x, y, w, h, r):
 _caches = {128: (OrderedDict(), 300), 512: (OrderedDict(), 8)}
 
 
+def _artwork(path):
+    """(texture, x, y, w, h): a picture and where its real artwork is, see-through borders trimmed."""
+    image = CoreImage(path, keep_data=True)
+    source = image.texture
+    try:
+        data = image.image._data[0]
+        x, y, w, h = artwork_box(data.data, data.width, data.height, len(data.fmt))
+        if data.flip_vertical:  # data rows run top-down, but texture regions count rows from the bottom
+            y = source.height - y - h
+    except Exception:  # pixels not available: use the whole picture
+        x, y, (w, h) = 0, 0, source.size
+    return source, x, y, w, h
+
+
+def cover_fill(path, aspect):
+    """The cover cropped to fill a box of width/height `aspect` (Now Playing's full background); None if unreadable."""
+    try:
+        source, x, y, w, h = _artwork(path)
+    except Exception:
+        return None
+    cw, ch = (w, w / aspect) if w / h < aspect else (h * aspect, h)
+    return source.get_region(x + (w - cw) / 2, y + (h - ch) / 2, cw, ch)
+
+
 def _square_thumbnail(path, size):
     """Center-crops an image to a square and renders it into a size x size mipmapped texture.
 
@@ -84,17 +108,9 @@ def _square_thumbnail(path, size):
     Rendering into a power-of-two square first avoids both problems (and tall photos aren't squashed).
     """
     try:
-        image = CoreImage(path, keep_data=True)
-        source = image.texture
+        source, x, y, w, h = _artwork(path)
     except Exception:
         return None
-    try:
-        data = image.image._data[0]
-        x, y, w, h = artwork_box(data.data, data.width, data.height, len(data.fmt))
-        if data.flip_vertical:  # data rows run top-down, but texture regions count rows from the bottom
-            y = source.height - y - h
-    except Exception:  # pixels not available: use the whole picture
-        x, y, (w, h) = 0, 0, source.size
     side = min(w, h)
     region = source.get_region(x + (w - side) / 2, y + (h - side) / 2, side, side)
     fbo = Fbo(size=(size, size))
@@ -730,6 +746,7 @@ class AlbumArt(Widget):
         inner = ring * 0.9
         self._ring2.ellipse = (cx - inner / 2, cy - inner / 2, inner, inner, -self.angle * 1.4 + 180, -self.angle * 1.4 + 250)
         style = app().cover_style if self.big else 'square'
+        self._glow_color.a = 0 if style == 'full' else self.glow  # full background: no glow disc over the picture
         if self._built != (style, tuple(self.pos), tuple(self.size)):
             self._built = (style, tuple(self.pos), tuple(self.size))
             self._build(style, side, cx, cy)
@@ -742,6 +759,8 @@ class AlbumArt(Widget):
         for group in (art, overlay, shadow):
             group.clear()
         self._record = None
+        if style == 'full':  # the cover is Now Playing's whole background; only the light rings stay here
+            return
         if style == 'square':
             d = side * 0.74
             art.add(Color(1, 1, 1, 1))
